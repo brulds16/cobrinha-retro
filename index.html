@@ -25,7 +25,7 @@
   --lcd:#a9bb7a; --ink:#1d2914;
   --mono:"Courier New",ui-monospace,Menlo,Consolas,monospace;
   /* largura do celular: limitada pela largura e pela altura da janela */
-  --dpad:clamp(170px, 52vw, 240px);
+  --dpad:clamp(210px, 64vw, 270px);
   --w:min(96vw, 620px, calc((var(--H) - 90px - var(--dpad) - var(--sat) - var(--sab)) * 1.2));
 }
 @supports (height:100dvh){ :root{ --H:100dvh; } }
@@ -81,14 +81,14 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 /* ===== Setas ===== */
 .nav{position:relative;width:min(100%,420px);display:flex;justify-content:center;}
-.pz{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:50px;height:50px;border-radius:50%;
+.pz{position:absolute;right:8px;bottom:0;width:48px;height:48px;border-radius:50%;
   color:#aab4cb;font:700 15px system-ui,sans-serif;letter-spacing:1px;background:#252c3d;box-shadow:0 3px 0 #141926;touch-action:none;}
 .pz:active{filter:brightness(1.5);}
-.dpad{--dp:var(--dpad);width:var(--dp);height:var(--dp);display:grid;grid-template:1fr .9fr 1fr/1fr .9fr 1fr;gap:6px;touch-action:none;}
+.dpad{--dp:var(--dpad);width:var(--dp);height:var(--dp);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:calc(var(--dp)*.1);touch-action:none;}
 .dpad button{display:flex;align-items:center;justify-content:center;color:#e8ecf4;font-size:calc(var(--dp)*.2);line-height:1;border-radius:14px;
   background:#2f3a52;box-shadow:0 4px 0 #161c2b;touch-action:none;}
 .dpad .u{grid-area:1/2;} .dpad .l{grid-area:2/1;}
-.dpad .o{grid-area:2/2;align-self:center;justify-self:center;width:62%;aspect-ratio:1;border-radius:50%;font-size:calc(var(--dp)*.085);background:#3a4766;color:#c9d2e6;}
+.dpad .o{grid-area:2/2;font-size:calc(var(--dp)*.1);background:#3a4766;color:#c9d2e6;}
 .dpad .r{grid-area:2/3;} .dpad .d{grid-area:3/2;}
 .dpad button:active,.pressed{filter:brightness(1.5);transform:translateY(3px);box-shadow:0 1px 0 #161c2b;}
 
@@ -105,7 +105,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 /* ===== Paisagem em tela baixa: setas ao lado da tela ===== */
 @media (orientation:landscape) and (max-height:540px){
-  :root{--dpad:min(52vh,190px);--w:min(calc(100vw - 24px - var(--sal) - var(--sar)), calc((var(--H) - 24px - var(--sat) - var(--sab)) * 1.25 + var(--dpad) + 146px));}
+  :root{--dpad:min(62vh,230px);--w:min(calc(100vw - 24px - var(--sal) - var(--sar)), calc((var(--H) - 24px - var(--sat) - var(--sab)) * 1.25 + var(--dpad) + 146px));}
   .stage{gap:0;}
   .phone{flex-direction:row;gap:16px;}
   .nav{width:calc(var(--dpad) + 130px);}
