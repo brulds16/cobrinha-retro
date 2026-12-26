@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Cobrinha Retrô</title>
+<meta name="claude:search" content="Jogo da cobrinha (Snake) no estilo dos celulares antigos de tela verde. A pessoa guia a cobra com as setas, WASD ou deslizando o dedo, come comida e bônus e escolhe nível de velocidade e labirinto. Visual LCD monocromático em pixels, com setas na tela para celular.">
+
+<meta name="description" content="Cobrinha Retrô: o clássico jogo da cobrinha dos celulares antigos de tela verde. Jogue no PC ou no celular, sem instalar nada.">
+<meta name="theme-color" content="#20242e">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cobrinha Retrô">
+<meta property="og:description" content="O clássico jogo da cobrinha dos celulares antigos de tela verde. Jogue agora no PC ou no celular, de graça.">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Cobrinha Retrô">
+<meta name="twitter:description" content="O clássico jogo da cobrinha dos celulares antigos de tela verde. Jogue agora no PC ou no celular, de graça.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' rx='3' fill='%23a9bb7a'/%3E%3Cg fill='%231d2914'%3E%3Crect x='2' y='9' width='3' height='3'/%3E%3Crect x='5' y='9' width='3' height='3'/%3E%3Crect x='8' y='9' width='3' height='3'/%3E%3Crect x='8' y='6' width='3' height='3'/%3E%3Crect x='8' y='3' width='3' height='3'/%3E%3Crect x='11' y='3' width='3' height='3'/%3E%3C/g%3E%3Crect x='12' y='4' width='1' height='1' fill='%23a9bb7a'/%3E%3C/svg%3E">
+<style>
+/* ===== Base ===== */
+:root{
+  --H:100vh;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+  --sal:env(safe-area-inset-left,0px); --sar:env(safe-area-inset-right,0px);
+  --lcd:#a9bb7a; --ink:#1d2914;
+  --mono:"Courier New",ui-monospace,Menlo,Consolas,monospace;
+  /* largura do celular: limitada pela largura e pela altura da janela */
+  --dpad:clamp(150px, 46vw, 220px);
+  --w:min(96vw, 620px, calc((var(--H) - 90px - var(--dpad) - var(--sat) - var(--sab)) * 1.2));
+}
+@supports (height:100dvh){ :root{ --H:100dvh; } }
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#20242e;color:#e9ecf1;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  -webkit-user-select:none;user-select:none;touch-action:manipulation;}
+body{height:var(--H);}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;}
+:focus-visible{outline:3px solid #ffd54a;outline-offset:2px;}
+.stage{height:var(--H);display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:calc(var(--sat) + 6px) calc(var(--sar) + 2px) calc(var(--sab) + 4px) calc(var(--sal) + 2px);gap:8px;}
+
+/* ===== Jogo ===== */
+.phone{width:var(--w);display:flex;flex-direction:column;align-items:center;gap:14px;}
+.speaker,.keys,.soft,.bezel-x{display:none;}
+.bezel{width:100%;padding:7px;border-radius:12px;background:#2b3140;box-shadow:0 8px 28px rgba(0,0,0,.55);}
+.lcd{position:relative;container-type:inline-size;background:var(--lcd);border-radius:6px;overflow:hidden;
+  box-shadow:inset 0 0 3.2cqw rgba(0,0,0,.5);touch-action:none;
+  image-rendering:pixelated;color:var(--ink);font-family:var(--mono);}
+.lcd::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.075) 0 1px,transparent 1px 3px);
+  box-shadow:inset 0 0 6cqw rgba(30,50,10,.35);}
+.hud{position:relative;display:flex;justify-content:space-between;padding:2cqw 3cqw 1.6cqw;
+  font:700 5.2cqw/1 var(--mono);border-bottom:.8cqw solid var(--ink);white-space:nowrap;}
+.hud b{font-weight:700;}
+.bbar{position:absolute;left:0;bottom:-.8cqw;height:1.6cqw;width:0;background:var(--ink);}
+.field{width:100%;aspect-ratio:21/15;position:relative;}
+#cv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated;display:block;}
+
+/* ===== Menus dentro da tela ===== */
+.ui{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:center;align-items:center;font-weight:700;}
+.ui.none{pointer-events:none;}
+.ui.full{background:var(--lcd);justify-content:flex-start;padding:2.4cqw 5cqw 2cqw;gap:.8cqw;}
+.ui h1{font:700 7.4cqw/1 var(--mono);letter-spacing:.04em;text-align:center;margin-top:.6cqw;}
+.ui .snk{width:38cqw;height:auto;display:block;margin:.4cqw auto 1cqw;}
+.opt{display:flex;align-items:center;justify-content:space-between;width:100%;padding:1.6cqw 2.4cqw;
+  font:700 6.4cqw/1.1 var(--mono);text-align:left;color:var(--ink);}
+.opt.sel{background:var(--ink);color:var(--lcd);}
+.opt .adj{display:flex;align-items:center;gap:2.2cqw;}
+.opt .adj b{min-width:4ch;text-align:center;font-weight:700;}
+.arr{font:700 6.6cqw/1 var(--mono);padding:.6cqw 2cqw;border:.7cqw solid currentColor;color:inherit;}
+.ui .rec{margin-top:auto;font:700 5.4cqw/1 var(--mono);padding-bottom:.6cqw;text-align:center;}
+.ui.center{background:rgba(169,187,122,.82);}
+.panel{background:var(--lcd);border:1cqw solid var(--ink);box-shadow:0 0 0 1cqw var(--lcd), 0 0 0 1.6cqw var(--ink);
+  padding:3.4cqw 4cqw 3cqw;width:74%;display:flex;flex-direction:column;gap:1cqw;text-align:center;}
+.panel h2{font:700 7.4cqw/1.1 var(--mono);margin-bottom:.6cqw;}
+.panel p{font:700 5.8cqw/1.25 var(--mono);}
+.panel .opt{justify-content:center;padding:1.6cqw;}
+.newrec{animation:blink .5s steps(1) infinite;}
+.count{font:700 30cqw/1 var(--mono);text-shadow:1.2cqw 1.2cqw 0 rgba(0,0,0,.18);}
+@keyframes blink{50%{opacity:0;}}
+
+/* ===== Setas ===== */
+.nav{display:flex;justify-content:center;}
+.dpad{--dp:var(--dpad);width:var(--dp);height:var(--dp);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:4px;touch-action:none;}
+.dpad button{display:flex;align-items:center;justify-content:center;color:#e8ecf4;font-size:calc(var(--dp)*.2);line-height:1;border-radius:14px;
+  background:#2f3a52;box-shadow:0 4px 0 #161c2b;touch-action:none;}
+.dpad .u{grid-area:1/2;} .dpad .l{grid-area:2/1;} .dpad .o{grid-area:2/2;font-size:calc(var(--dp)*.11);background:#3a4766;}
+.dpad .r{grid-area:2/3;} .dpad .d{grid-area:3/2;}
+.dpad button:active,.pressed{filter:brightness(1.5);transform:translateY(3px);box-shadow:0 1px 0 #161c2b;}
+
+/* ===== Fora do celular ===== */
+.help{font-size:12.5px;line-height:1.35;text-align:center;color:#c3c9d6;max-width:min(96vw,460px);flex:none;}
+.help b{color:#fff;}
+.share{position:fixed;top:calc(var(--sat) + 8px);right:calc(var(--sar) + 8px);z-index:20;padding:5px 10px;border-radius:999px;
+  font-size:11px;opacity:.85;color:#dfe5f0;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.28);touch-action:manipulation;}
+.share:hover{background:rgba(255,255,255,.2);}
+.toast{position:fixed;left:50%;bottom:calc(var(--sab) + 18px);transform:translate(-50%,20px);opacity:0;z-index:30;
+  background:#f2f4f8;color:#14203a;padding:9px 16px;border-radius:10px;font-weight:600;font-size:14px;pointer-events:none;transition:.2s;}
+.toast.on{opacity:1;transform:translate(-50%,0);}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+
+/* ===== Paisagem em tela baixa: setas ao lado da tela ===== */
+@media (orientation:landscape) and (max-height:540px){
+  :root{--dpad:min(52vh,190px);--w:min(calc(100vw - var(--dpad) - 40px - var(--sal) - var(--sar)), calc((var(--H) - 24px - var(--sat) - var(--sab)) * 1.3));}
+  .stage{gap:0;}
+  .phone{flex-direction:row;gap:16px;}
+  .bezel{flex:1;}
+  .help{display:none;}
+  .share{padding:4px 8px;font-size:10px;}
+}
+/* Janelas baixas no PC / telas muito estreitas */
+@media (max-width:340px){ .help{font-size:11px;} }
+@media (prefers-reduced-motion:reduce){ .newrec{animation:none;} }
+</style>
+</head>
+<body>
+<main class="stage">
+  <div class="phone" id="phone">
+    <div class="bezel">
+      <div class="lcd" id="lcd" role="application" aria-label="Tela do jogo Cobrinha Retrô">
+        <div class="hud" id="hud" aria-hidden="true">
+          <span>PTS <b id="hScore">0000</b></span><span>REC <b id="hRec">0000</b></span><span>NV <b id="hLvl">3</b></span>
+          <i class="bbar" id="bbar"></i>
+        </div>
+        <div class="field" id="field"><canvas id="cv" aria-hidden="true"></canvas></div>
+        <div class="ui full" id="ui"></div>
+      </div>
+    </div>
+
+    <div class="nav">
+      <div class="dpad">
+        <button class="u" data-act="up" aria-label="Cima">&#9650;</button>
+        <button class="l" data-act="left" aria-label="Esquerda">&#9664;</button>
+        <button class="o" data-act="ok" aria-label="Confirmar ou pausar">OK</button>
+        <button class="r" data-act="right" aria-label="Direita">&#9654;</button>
+        <button class="d" data-act="down" aria-label="Baixo">&#9660;</button>
+      </div>
+    </div>
+  </div>
+
+  <p class="help"><b>Setas</b> ou <b>WASD</b> para mover &middot; <b>Espaço</b> pausa &middot; <b>Enter</b> confirma<br>No celular: deslize o dedo na tela ou use as setas</p>
+</main>
+
+<button class="share" id="share" aria-label="Compartilhar o link do jogo">Compartilhar</button>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr" id="sr" role="status" aria-live="polite"></div>
+<noscript>Este jogo precisa de JavaScript para funcionar.</noscript>
+
+<script>
+'use strict';
+/* =========================================================
+   CONFIGURAÇÃO
+   ========================================================= */
+const COLS = 21, ROWS = 15;                       // grade do jogo
+const TICK_MS = [230,195,165,140,118,100,84,70,58]; // intervalo por nível (1 a 9)
+const BONUS_EVERY = 5;                            // bônus a cada 5 comidas
+const BONUS_TICKS = 40;                           // duração do bônus, em ticks
+const QUEUE_MAX = 3;                              // fila de direções
+const SWIPE_MIN = 14;                             // deslize mínimo em px
+const COUNT_STEP_MS = 450;                        // passo da contagem 3-2-1
+const DYING_MS = 800;                             // tempo piscando ao morrer
+const START = [{x:5,y:7},{x:4,y:7},{x:3,y:7}];     // cobra inicial (cabeça primeiro)
+const DIRS = {up:{x:0,y:-1},down:{x:0,y:1},left:{x:-1,y:0},right:{x:1,y:0}};
+const OPP  = {up:'down',down:'up',left:'right',right:'left'};
+const STORE_KEY = 'cobrinha-retro-v1';
+const INK = '#1d2914';
+
+// Sprites 5x5 (comida e bônus)
+const SPR_FOOD  = ['..#..','.###.','#####','#####','.###.'];
+const SPR_BONUS = ['#...#','.###.','#####','.###.','#...#'];
+
+/* =========================================================
+   PERSISTÊNCIA (localStorage com proteção)
+   ========================================================= */
+const S = {level:3, maze:0, sound:true, rec:{}};
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+  if (saved && typeof saved === 'object') {
+    if (saved.level >= 1 && saved.level <= 9) S.level = saved.level | 0;
+    if (saved.maze >= 0 && saved.maze <= 5) S.maze = saved.maze | 0;
+    if (typeof saved.sound === 'boolean') S.sound = saved.sound;
+    if (saved.rec && typeof saved.rec === 'object') S.rec = saved.rec;
+  }
+} catch (e) {}
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
+const recKey = () => S.level + '-' + S.maze;
+const getRec = () => S.rec[recKey()] | 0;
+
+/* =========================================================
+   LABIRINTOS (paredes simétricas em células)
+   ========================================================= */
+function buildMaze(n) {
+  const w = new Set();
+  if (n === 0) return w;                          // sem paredes: atravessa as bordas
+  const id = (c, r) => r * COLS + c;
+  // coloca a célula e seus 3 espelhos (simetria horizontal e vertical)
+  const put = (c, r) => { for (const cc of [c, COLS-1-c]) for (const rr of [r, ROWS-1-r]) w.add(id(cc, rr)); };
+  for (let c = 0; c < COLS; c++) { w.add(id(c, 0)); w.add(id(c, ROWS-1)); }
+  for (let r = 0; r < ROWS; r++) { w.add(id(0, r)); w.add(id(COLS-1, r)); }
+  if (n >= 2) for (let r = 3; r <= 5; r++) put(5, r);
+  if (n >= 3) for (let c = 8; c <= 10; c++) put(c, 3);
+  if (n >= 4) { put(2,2); put(3,2); put(2,3); put(2,5); }
+  if (n >= 5) { put(10,5); put(10,6); put(8,5); put(12-4,6); }
+  return w;                                       // a linha do meio (7) fica sempre livre
+}
+// Garante que todas as células livres são alcançáveis (usado ao validar o labirinto)
+function mazeIsConnected(walls, wrap) {
+  const free = [];
+  for (let i = 0; i < COLS*ROWS; i++) if (!walls.has(i)) free.push(i);
+  const seen = new Set([START[0].y*COLS + START[0].x]); const st = [...seen];
+  while (st.length) {
+    const i = st.pop(), x = i % COLS, y = (i / COLS) | 0;
+    for (const k in DIRS) {
+      let nx = x + DIRS[k].x, ny = y + DIRS[k].y;
+      if (wrap) { nx = (nx+COLS)%COLS; ny = (ny+ROWS)%ROWS; }
+      else if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) continue;
+      const j = ny*COLS + nx;
+      if (!walls.has(j) && !seen.has(j)) { seen.add(j); st.push(j); }
+    }
+  }
+  return seen.size === free.length;
+}
+
+/* =========================================================
+   ESTADO DO JOGO
+   ========================================================= */
+let mode = 'menu';        // menu | countdown | playing | paused | dying | over
+let G = null;             // partida atual
+let selMenu = 0;          // linha selecionada no menu (0..3)
+let selUI = 0;            // botão selecionado em pausa / fim de jogo
+let overAt = 0;           // quando o painel de fim apareceu
+
+function newGame() {
+  const walls = buildMaze(S.maze);
+  if (!mazeIsConnected(walls, S.maze === 0)) console.warn('labirinto com área isolada', S.maze);
+  G = {
+    walls, level: S.level, maze: S.maze,
+    snake: START.map(p => ({x:p.x, y:p.y})),
+    dir: 'right', queue: [],
+    score: 0, foods: 0, food: null, bonus: null,
+    acc: 0, cd: 3, cdT: 0, dyingT: 0, resume: 'playing',
+    win: false, newRec: false
+  };
+  G.food = spawn();
+}
+// Escolhe célula livre aleatória (fora da cobra, paredes, comida e bônus)
+function spawn() {
+  const busy = new Uint8Array(COLS*ROWS);
+  G.walls.forEach(i => busy[i] = 1);
+  G.snake.forEach(s => busy[s.y*COLS + s.x] = 1);
+  if (G.food)  busy[G.food.y*COLS + G.food.x] = 1;
+  if (G.bonus) busy[G.bonus.y*COLS + G.bonus.x] = 1;
+  const free = [];
+  for (let i = 0; i < busy.length; i++) if (!busy[i]) free.push(i);
+  if (!free.length) return null;
+  const i = free[(Math.random() * free.length) | 0];
+  return {x: i % COLS, y: (i / COLS) | 0};
+}
+
+/* =========================================================
+   ÁUDIO (Web Audio, só depois do primeiro toque)
+   ========================================================= */
+let ac = null;
+function unlockAudio() {
+  try {
+    if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); }
+    if (ac && ac.state === 'suspended') ac.resume();
+  } catch (e) {}
+}
+function tone(freq, dur, delay = 0, type = 'square', vol = 0.05, slideTo) {
+  if (!S.sound || !ac) return;
+  try {
+    const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.linearRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+const sfx = {
+  click: () => tone(1300, .03),
+  eat:   () => { tone(880, .06); },
+  bonus: () => { tone(660, .07); tone(880, .07, .07); tone(1175, .1, .14); },
+  die:   () => { tone(300, .16, 0, 'sawtooth', .06, 140); tone(150, .22, .17, 'sawtooth', .06, 70); },
+  win:   () => { [523,659,784,1047].forEach((f,i) => tone(f, .12, i*.1)); }
+};
+const vibrate = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+
+/* =========================================================
+   ENTRADA
+   ========================================================= */
+// Coloca a direção na fila (máx. 3), sem reverter 180° em relação ao último comando
+function queueDir(d) {
+  const last = G.queue.length ? G.queue[G.queue.length-1] : G.dir;
+  if (d === last || d === OPP[last]) return;
+  if (G.queue.length >= QUEUE_MAX) return;
+  G.queue.push(d);
+  // resposta imediata: se já passou boa parte do tick, executa a curva agora
+  if (mode === 'playing' && G.queue.length === 1 && G.acc >= TICK_MS[G.level - 1] * 0.35) { G.acc = 0; tick(); }
+}
+function input(act) {
+  unlockAudio();
+  const isDir = act in DIRS;
+  switch (mode) {
+    case 'menu':
+      if (act === 'up')   { selMenu = (selMenu + 3) % 4; sfx.click(); renderUI(); }
+      else if (act === 'down') { selMenu = (selMenu + 1) % 4; sfx.click(); renderUI(); }
+      else if (act === 'left' || act === 'right') { if (selMenu > 0) adjust(selMenu, act === 'left' ? -1 : 1); }
+      else if (act === 'ok' || act === 'pause') menuOk();
+      break;
+    case 'countdown':
+      if (isDir) { beginPlay(); queueDir(act); }
+      else if (act === 'ok') beginPlay();
+      else if (act === 'pause' || act === 'back') pauseGame();
+      break;
+    case 'playing':
+      if (isDir) queueDir(act);
+      else if (act === 'ok' || act === 'pause' || act === 'back') pauseGame();
+      break;
+    case 'paused':
+      if (act === 'up' || act === 'down') { selUI = 1 - selUI; sfx.click(); renderUI(); }
+      else if (act === 'ok') activateUI(selUI);
+      else if (act === 'pause') resumeGame();
+      else if (act === 'back') toMenu();
+      break;
+    case 'over':
+      if (act === 'up' || act === 'down') { selUI = 1 - selUI; sfx.click(); renderUI(); }
+      else if ((act === 'ok' || act === 'pause') && performance.now() - overAt > 350) activateUI(selUI);
+      else if (act === 'back') toMenu();
+      break;
+  }
+}
+function menuOk() {
+  if (selMenu === 0) startGame(true);
+  else if (selMenu === 3) adjust(3, 1);
+  else adjust(selMenu, 1);
+}
+function adjust(row, d) {
+  if (row === 1) S.level = ((S.level - 1 + d + 9) % 9) + 1;
+  else if (row === 2) S.maze = (S.maze + d + 6) % 6;
+  else if (row === 3) S.sound = !S.sound;
+  save(); unlockAudio(); sfx.click(); renderUI();
+}
+function activateUI(i) {
+  if (mode === 'paused') { if (i === 0) resumeGame(); else toMenu(); }
+  else if (mode === 'over') { if (i === 0) startGame(false); else toMenu(); }
+}
+
+// Teclado do PC
+const KEYMAP = {
+  ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right',
+  w:'up', s:'down', a:'left', d:'right', W:'up', S:'down', A:'left', D:'right',
+  '4':'left', '6':'right',
+  ' ':'pause', p:'pause', P:'pause', Enter:'ok', Escape:'back'
+};
+KEYMAP['2'] = 'up'; KEYMAP['8'] = 'down';   // teclado numérico: 2 cima, 8 baixo
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const act = KEYMAP[e.key];
+  if (!act) return;
+  // Enter/Espaço em um botão com foco: deixa o clique do próprio botão cuidar disso
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('[data-act]')) return;
+  if (e.target && e.target.id === 'share' && (e.key === 'Enter' || e.key === ' ')) return;
+  e.preventDefault();
+  if (e.repeat && !(act in DIRS)) return;
+  const k = document.querySelector('.dpad [data-act="' + act + '"]');
+  if (k && (act in DIRS)) flash(k);
+  input(act);
+});
+
+function flash(el) { el.classList.add('pressed'); setTimeout(() => el.classList.remove('pressed'), 110); }
+
+// Toques / cliques nos botões do celular e da tela (pointerdown = sem atraso)
+function press(b) {
+  const act = b.dataset.act;
+  if (act === 'digit') { unlockAudio(); sfx.click(); return; }
+  if (act === 'sel') {
+    const i = +b.dataset.i; unlockAudio();
+    if (mode !== 'menu') return;
+    selMenu = i;
+    if (i === 0) startGame(true); else adjust(i, 1);
+    return;
+  }
+  if (act === 'adj') { selMenu = +b.dataset.i; adjust(+b.dataset.i, +b.dataset.d); return; }
+  if (act === 'ui') { unlockAudio(); selUI = +b.dataset.i; if (mode === 'over' && performance.now() - overAt < 350) return; activateUI(selUI); return; }
+  input(act);
+}
+document.addEventListener('pointerdown', e => {
+  unlockAudio();
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const b = e.target.closest && e.target.closest('[data-act]');
+  if (b) {
+    e.preventDefault();
+    if (b.closest('.nav')) flash(b);
+    press(b); return;
+  }
+  const lcd = e.target.closest && e.target.closest('#lcd');
+  if (lcd) swipe = {id: e.pointerId, x: e.clientX, y: e.clientY};
+});
+document.addEventListener('click', e => {           // ativação por teclado (Enter/Espaço no botão focado)
+  if (e.detail !== 0) return;
+  const b = e.target.closest && e.target.closest('[data-act]');
+  if (b) press(b);
+});
+
+// Deslizar o dedo na tela muda a direção
+let swipe = null;
+document.addEventListener('pointermove', e => {
+  if (!swipe || swipe.id !== e.pointerId) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_MIN) return;
+  const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+  swipe.x = e.clientX; swipe.y = e.clientY;          // permite várias curvas no mesmo gesto
+  if (mode === 'playing') queueDir(d);
+  else if (mode === 'countdown') { beginPlay(); queueDir(d); }
+});
+const endSwipe = e => { if (swipe && swipe.id === e.pointerId) swipe = null; };
+document.addEventListener('pointerup', endSwipe);
+document.addEventListener('pointercancel', endSwipe);
+document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.phone')) e.preventDefault(); });
+
+/* =========================================================
+   FLUXO: iniciar, pausar, terminar
+   ========================================================= */
+function startGame(countdown) {
+  newGame();
+  mode = countdown ? 'countdown' : 'playing';
+  selUI = 0; swipe = null;
+  renderUI(); announce(countdown ? 'Prepare-se' : 'Novo jogo');
+}
+function beginPlay() { mode = 'playing'; G.acc = 0; renderUI(); }
+function pauseGame() {
+  if (mode !== 'playing' && mode !== 'countdown') return;
+  G.resume = mode; mode = 'paused'; selUI = 0; renderUI(); announce('Pausado');
+}
+function resumeGame() { mode = G.resume; G.acc = 0; renderUI(); }
+function toMenu() { mode = 'menu'; selMenu = 0; G = null; newGame(); renderUI(); }
+function autoPause() { if (mode === 'playing' || mode === 'countdown') pauseGame(); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); else lastTs = 0; });
+window.addEventListener('blur', autoPause);
+
+function finish(win) {
+  G.win = win;
+  const sc = G.score, k = G.level + '-' + G.maze;
+  if (sc > (S.rec[k] | 0)) { S.rec[k] = sc; G.newRec = true; save(); }
+  if (win) { sfx.win(); vibrate([60,40,60]); showOver(); }
+  else { sfx.die(); vibrate(180); mode = 'dying'; G.dyingT = 0; renderUI(); }
+  announce(win ? 'Você venceu! ' + sc + ' pontos' : 'Fim de jogo. ' + sc + ' pontos');
+}
+function showOver() { mode = 'over'; selUI = 0; overAt = performance.now(); renderUI(); }
+
+/* =========================================================
+   ATUALIZAÇÃO POR TICK
+   ========================================================= */
+function tick() {
+  if (G.queue.length) G.dir = G.queue.shift();
+  const d = DIRS[G.dir], head = G.snake[0];
+  let nx = head.x + d.x, ny = head.y + d.y;
+  if (G.maze === 0) { nx = (nx + COLS) % COLS; ny = (ny + ROWS) % ROWS; }  // atravessa a borda
+  else if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) return finish(false);
+  if (G.walls.has(ny*COLS + nx)) return finish(false);
+  const eat = G.food && G.food.x === nx && G.food.y === ny;
+  const check = G.snake.length - (eat ? 0 : 1);       // a ponta do rabo sai do lugar se não crescer
+  for (let i = 0; i < check; i++) if (G.snake[i].x === nx && G.snake[i].y === ny) return finish(false);
+
+  G.snake.unshift({x:nx, y:ny});
+  if (!eat) G.snake.pop();
+
+  if (G.bonus) {
+    if (G.bonus.x === nx && G.bonus.y === ny) {       // bônus: pontos pelo tempo restante, sem crescer
+      G.score += G.level * Math.max(1, Math.ceil(G.bonus.ticks / BONUS_TICKS * 5));
+      G.bonus = null; sfx.bonus(); vibrate(25);
+    } else if (--G.bonus.ticks <= 0) G.bonus = null;
+  }
+  if (eat) {
+    G.score += G.level; G.foods++; sfx.eat(); vibrate(15);
+    G.food = null;
+    if (G.foods % BONUS_EVERY === 0 && !G.bonus) {
+      const p = spawn(); if (p) G.bonus = {x:p.x, y:p.y, ticks:BONUS_TICKS};
+    }
+    G.food = spawn();
+    if (!G.food) return finish(true);                 // grade cheia: vitória
+  }
+}
+
+/* =========================================================
+   RENDERIZAÇÃO (canvas)
+   ========================================================= */
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const field = document.getElementById('field');
+let cell = 8;
+function fitCanvas() {
+  const dpr = window.devicePixelRatio || 1, r = field.getBoundingClientRect();
+  cell = Math.max(3, Math.floor(r.width * dpr / COLS));
+  cv.width = cell * COLS; cv.height = cell * ROWS;
+}
+new ResizeObserver(fitCanvas).observe(field);
+window.addEventListener('resize', fitCanvas);
+
+function sprite(rows, cx, cy) {
+  const u = cell / 5;
+  for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++)
+    if (rows[y][x] === '#') ctx.fillRect(Math.round(cx*cell + x*u), Math.round(cy*cell + y*u), Math.ceil(u), Math.ceil(u));
+}
+function draw(now) {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!G) return;
+  ctx.fillStyle = INK;
+  // paredes: bloco cheio com um "furo" claro no centro
+  const hole = Math.max(1, Math.round(cell * .22));
+  G.walls.forEach(i => {
+    const x = (i % COLS) * cell, y = ((i / COLS) | 0) * cell;
+    ctx.fillRect(x, y, cell, cell);
+    ctx.clearRect(x + Math.round((cell-hole)/2), y + Math.round((cell-hole)/2), hole, hole);
+  });
+  if (G.food) sprite(SPR_FOOD, G.food.x, G.food.y);
+  if (G.bonus && Math.floor(now / (G.bonus.ticks > BONUS_TICKS * .3 ? 170 : 90)) % 2 === 0)
+    sprite(SPR_BONUS, G.bonus.x, G.bonus.y);
+  // cobra (pisca ao morrer)
+  if (mode === 'dying' && Math.floor(G.dyingT / 130) % 2 === 1) return;
+  const gap = Math.max(1, Math.round(cell * .12));
+  for (let i = G.snake.length - 1; i >= 0; i--) {
+    const s = G.snake[i], x = s.x * cell, y = s.y * cell;
+    if (i === 0) {
+      ctx.fillRect(x, y, cell, cell);
+      const e = Math.max(1, Math.round(cell * .2)), o = Math.round(cell * .22), f = cell - o - e;
+      const d = G.dir; let ex, ey;                    // dois olhos voltados para a direção
+      if (d === 'right')      { ex = [f, f];       ey = [o, cell-o-e]; }
+      else if (d === 'left')  { ex = [o, o];       ey = [o, cell-o-e]; }
+      else if (d === 'up')    { ex = [o, cell-o-e]; ey = [o, o]; }
+      else                    { ex = [o, cell-o-e]; ey = [f, f]; }
+      for (let k = 0; k < 2; k++) ctx.clearRect(x + ex[k], y + ey[k], e, e);
+    } else ctx.fillRect(x + gap, y + gap, cell - 2*gap, cell - 2*gap);
+  }
+}
+
+/* =========================================================
+   MENUS E HUD (HTML dentro da tela LCD)
+   ========================================================= */
+const ui = document.getElementById('ui'), hScore = document.getElementById('hScore'),
+      hRec = document.getElementById('hRec'), hLvl = document.getElementById('hLvl'),
+      bbar = document.getElementById('bbar');
+const pad = n => String(n).padStart(4, '0');
+const SNAKE_SVG = '<svg class="snk" viewBox="0 0 38 8" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor">'
+  + '<rect x="1" y="4" width="3" height="3"/><rect x="5" y="4" width="3" height="3"/><rect x="9" y="4" width="3" height="3"/>'
+  + '<rect x="13" y="1" width="3" height="3"/><rect x="13" y="4" width="3" height="3"/><rect x="17" y="1" width="3" height="3"/>'
+  + '<rect x="21" y="1" width="3" height="3"/><rect x="21" y="4" width="3" height="3"/><rect x="25" y="4" width="3" height="3"/>'
+  + '<rect x="29" y="4" width="3" height="3"/><rect x="33" y="3" width="4" height="4"/></svg>';
+
+function renderUI() {
+  const sel = i => (selMenu === i ? ' sel' : '');
+  const selU = i => (selUI === i ? ' sel' : '');
+  let h = '', cls = 'ui';
+  if (mode === 'menu') {
+    cls += ' full';
+    h = '<h1>COBRINHA<br>RETRÔ</h1>' + SNAKE_SVG
+      + '<button class="opt' + sel(0) + '" data-act="sel" data-i="0" aria-label="Jogar">Jogar</button>'
+      + '<div class="opt' + sel(1) + '" data-act="sel" data-i="1" role="group" aria-label="Nível de velocidade ' + S.level + '"><span>Nível</span><span class="adj">'
+        + '<button class="arr" data-act="adj" data-i="1" data-d="-1" aria-label="Diminuir nível">&lt;</button><b>' + S.level + '</b>'
+        + '<button class="arr" data-act="adj" data-i="1" data-d="1" aria-label="Aumentar nível">&gt;</button></span></div>'
+      + '<div class="opt' + sel(2) + '" data-act="sel" data-i="2" role="group" aria-label="Labirinto ' + S.maze + '"><span>Labirinto</span><span class="adj">'
+        + '<button class="arr" data-act="adj" data-i="2" data-d="-1" aria-label="Labirinto anterior">&lt;</button><b>' + S.maze + '</b>'
+        + '<button class="arr" data-act="adj" data-i="2" data-d="1" aria-label="Próximo labirinto">&gt;</button></span></div>'
+      + '<button class="opt' + sel(3) + '" data-act="sel" data-i="3" aria-label="Som ' + (S.sound ? 'ligado' : 'desligado') + '"><span>Som</span><b>' + (S.sound ? 'Ligado' : 'Desligado') + '</b></button>'
+      + '<div class="rec">Recorde: ' + pad(getRec()) + '</div>';
+  } else if (mode === 'countdown') {
+    cls += ' center none';
+    h = '<div class="count">' + G.cd + '</div>';
+  } else if (mode === 'paused') {
+    cls += ' center';
+    h = '<div class="panel" role="dialog" aria-label="Pausado"><h2>PAUSADO</h2>'
+      + '<button class="opt' + selU(0) + '" data-act="ui" data-i="0">Continuar</button>'
+      + '<button class="opt' + selU(1) + '" data-act="ui" data-i="1">Menu</button></div>';
+  } else if (mode === 'over') {
+    cls += ' center';
+    h = '<div class="panel" role="dialog" aria-label="' + (G.win ? 'Você venceu' : 'Fim de jogo') + '"><h2>' + (G.win ? 'VOCÊ VENCEU!' : 'FIM DE JOGO') + '</h2>'
+      + '<p>Pontos: ' + pad(G.score) + '</p>'
+      + (G.newRec ? '<p class="newrec">* NOVO RECORDE *</p>' : '<p>Recorde: ' + pad(getRec()) + '</p>')
+      + '<button class="opt' + selU(0) + '" data-act="ui" data-i="0">Novo jogo</button>'
+      + '<button class="opt' + selU(1) + '" data-act="ui" data-i="1">Menu</button></div>';
+  } else cls += ' none';                              // jogando: tela livre para o jogo
+  ui.className = cls; ui.innerHTML = h;
+}
+let hudCache = '';
+function updateHud() {
+  const sc = G ? G.score : 0, lv = G ? G.level : S.level, rc = G ? Math.max(getRecFor(G), 0) : getRec();
+  const k = sc + '|' + lv + '|' + rc;
+  if (k !== hudCache) { hudCache = k; hScore.textContent = pad(sc); hLvl.textContent = lv; hRec.textContent = pad(Math.max(rc, sc)); }
+  bbar.style.width = (G && G.bonus && (mode === 'playing' || mode === 'paused')) ? (G.bonus.ticks / BONUS_TICKS * 100) + '%' : '0';
+}
+const getRecFor = g => S.rec[g.level + '-' + g.maze] | 0;
+const sr = document.getElementById('sr');
+function announce(t) { sr.textContent = t; }
+
+/* =========================================================
+   LOOP PRINCIPAL (requestAnimationFrame + acumulador)
+   ========================================================= */
+let lastTs = 0;
+function loop(ts) {
+  const dt = lastTs ? Math.min(ts - lastTs, 250) : 0;
+  lastTs = ts;
+  if (G) {
+    if (mode === 'playing') {
+      G.acc += dt;
+      const step = TICK_MS[G.level - 1];
+      while (G.acc >= step && mode === 'playing') { G.acc -= step; tick(); }
+    } else if (mode === 'countdown') {
+      G.cdT += dt;
+      if (G.cdT >= COUNT_STEP_MS) {
+        G.cdT = 0; G.cd--;
+        if (G.cd <= 0) beginPlay(); else { sfx.click(); renderUI(); }
+      }
+    } else if (mode === 'dying') {
+      G.dyingT += dt;
+      if (G.dyingT >= DYING_MS) showOver();
+    }
+  }
+  draw(ts); updateHud();
+  requestAnimationFrame(loop);
+}
+
+/* =========================================================
+   COMPARTILHAR
+   ========================================================= */
+const toastEl = document.getElementById('toast'); let toastT = 0;
+function toast(t) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2200); }
+async function copyText(t) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(t); return true; } } catch (e) {}
+  try {
+    const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+    document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+document.getElementById('share').addEventListener('click', async () => {
+  const data = {title:'Cobrinha Retrô', text:'Jogue Cobrinha Retrô, a cobrinha dos celulares antigos!', url: location.href};
+  if (navigator.share) {
+    try { await navigator.share(data); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  toast(await copyText(location.href) ? 'Link copiado' : 'Copie o link na barra do navegador');
+});
+
+/* =========================================================
+   INÍCIO
+   ========================================================= */
+newGame(); renderUI(); fitCanvas();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
