@@ -81,9 +81,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 /* ===== Setas ===== */
 .nav{position:relative;width:min(100%,420px);display:flex;justify-content:center;}
-.pz{position:absolute;right:8px;bottom:0;width:48px;height:48px;border-radius:50%;
-  color:#aab4cb;font:700 15px system-ui,sans-serif;letter-spacing:1px;background:#252c3d;box-shadow:0 3px 0 #141926;touch-action:none;}
-.pz:active{filter:brightness(1.5);}
 .dpad{--dp:var(--dpad);width:var(--dp);height:var(--dp);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:calc(var(--dp)*.1);touch-action:none;}
 .dpad button{display:flex;align-items:center;justify-content:center;color:#e8ecf4;font-size:calc(var(--dp)*.2);line-height:1;border-radius:14px;
   background:#2f3a52;box-shadow:0 4px 0 #161c2b;touch-action:none;}
@@ -105,11 +102,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 
 /* ===== Paisagem em tela baixa: setas ao lado da tela ===== */
 @media (orientation:landscape) and (max-height:540px){
-  :root{--dpad:min(62vh,230px);--w:min(calc(100vw - 24px - var(--sal) - var(--sar)), calc((var(--H) - 24px - var(--sat) - var(--sab)) * 1.25 + var(--dpad) + 146px));}
+  :root{--dpad:min(62vh,230px);--w:min(calc(100vw - 24px - var(--sal) - var(--sar)), calc((var(--H) - 24px - var(--sat) - var(--sab)) * 1.25 + var(--dpad) + 16px));}
   .stage{gap:0;}
   .phone{flex-direction:row;gap:16px;}
-  .nav{width:calc(var(--dpad) + 130px);}
-  .pz{right:0;}
+  .nav{width:var(--dpad);}
   .bezel{flex:1;}
   .help{display:none;}
   .share{padding:4px 8px;font-size:10px;}
@@ -141,7 +137,6 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
         <button class="r" data-act="right" aria-label="Direita">&#9654;</button>
         <button class="d" data-act="down" aria-label="Baixo">&#9660;</button>
       </div>
-      <button class="pz" data-act="pausebtn" aria-label="Pausar ou continuar">II</button>
     </div>
   </div>
 
@@ -322,7 +317,7 @@ function input(act) {
       break;
     case 'playing':
       if (isDir) queueDir(act);
-      else if (act === 'pause' || act === 'back') pauseGame();   // OK não pausa, para evitar toque sem querer
+      else if (act === 'ok' || act === 'pause' || act === 'back') pauseGame();
       break;
     case 'paused':
       if (act === 'up' || act === 'down') { selUI = 1 - selUI; sfx.click(); renderUI(); }
@@ -380,7 +375,6 @@ function flash(el) { el.classList.add('pressed'); setTimeout(() => el.classList.
 // Toques / cliques nos botões do celular e da tela (pointerdown = sem atraso)
 function press(b) {
   const act = b.dataset.act;
-  if (act === 'pausebtn') { unlockAudio(); if (mode === 'playing' || mode === 'countdown' || mode === 'paused') input('pause'); return; }
   if (act === 'digit') { unlockAudio(); sfx.click(); return; }
   if (act === 'sel') {
     const i = +b.dataset.i; unlockAudio();
